@@ -4,7 +4,6 @@
 #include "mlx/backend/metal/metal.h"
 #include "mlx/backend/metal/resident.h"
 #include "mlx/memory.h"
-#include "mlx/utils.h"
 
 #include <mach/vm_page_size.h>
 #include <unistd.h>
@@ -124,14 +123,6 @@ Buffer MetalAllocator::malloc(size_t size) {
   // Align up memory
   if (size > vm_page_size) {
     size = vm_page_size * ((size + vm_page_size - 1) / vm_page_size);
-  }
-
-  // Size classes (env::alloc_size_classes). Without them a buffer that grows by
-  // one KV row per token never fits a freed one, so every step allocates anew
-  // and commits a residency set. The step (>= 64 KB) is a page multiple.
-  if (size >= (size_t(1) << 20) && env::alloc_size_classes()) {
-    size_t step = (size_t(1) << (63 - __builtin_clzll(size))) / 16;
-    size = step * ((size + step - 1) / step);
   }
 
   // Try the cache
