@@ -211,6 +211,14 @@ inline int residency_set_max_pct() {
   return residency_set_max_pct_;
 }
 
+// Round Metal allocations of 1 MB or more up to one of 16 size classes per
+// doubling (at most 6.25% slack), so a buffer that grows a little every decode
+// step can reuse the previous step's freed buffer. 0 turns it off.
+inline bool alloc_size_classes() {
+  static bool alloc_size_classes_ = get_var("MLX_ALLOC_SIZE_CLASSES", 1);
+  return alloc_size_classes_;
+}
+
 // Log each residency set as it is created.
 inline bool residency_debug() {
   static bool residency_debug_ = get_var("MLX_RESIDENCY_DEBUG", 0);
