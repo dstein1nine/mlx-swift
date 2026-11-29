@@ -9,6 +9,8 @@
 #include "mlx/array.h"
 #include "mlx/fast.h"
 #include "mlx/core/moe_stream_op.h"
+#include "mlx/core/event_ops.h"
+#include "mlx/backend/metal/event.h"
 #include "mlx/fast/turbo_quant.h"
 
 namespace mlx::core {
@@ -1311,4 +1313,92 @@ extern "C" int mlx_fast_scaled_dot_product_attention(
     return 1;
   }
   return 0;
+}
+
+
+// ── GPU events for run-ahead decode ──────────────────────────────────────────
+
+namespace {
+mlx::core::Event& gpu_event_(mlx_gpu_event ev) {
+  return *static_cast<mlx::core::Event*>(ev.ctx);
+}
+} // namespace
+
+extern "C" mlx_gpu_event mlx_gpu_event_new(void) {
+  try {
+    auto* ev = new mlx::core::Event(mlx::core::default_stream(mlx::core::Device::gpu));
+    return mlx_gpu_event{ev};
+  } catch (std::exception& e) {
+    mlx_error(e.what());
+    return mlx_gpu_event{nullptr};
+  }
+}
+
+extern "C" void mlx_gpu_event_free(mlx_gpu_event ev) {
+  delete static_cast<mlx::core::Event*>(ev.ctx);
+}
+
+extern "C" int mlx_gpu_event_cpu_wait(mlx_gpu_event ev, uint64_t value) {
+  try {
+    gpu_event_(ev).cast<mlx::core::metal::EventImpl>().wait(value);
+  } catch (std::exception& e) {
+    mlx_error(e.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlx_gpu_event_cpu_signal(mlx_gpu_event ev, uint64_t value) {
+  try {
+    gpu_event_(ev).cast<mlx::core::metal::EventImpl>().signal(value);
+  } catch (std::exception& e) {
+    mlx_error(e.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" uint64_t mlx_gpu_event_value(mlx_gpu_event ev) {
+  return gpu_event_(ev).cast<mlx::core::metal::EventImpl>().mtl_event()->signaledValue();
+}
+
+extern "C" int mlx_fast_signal_after(
+    mlx_array* res,
+    const mlx_array x,
+    mlx_gpu_event ev,
+    uint64_t value,
+    const mlx_stream s) {
+  try {
+    mlx_array_set_(
+        *res,
+        mlx::core::signal_after(mlx_array_get_(x), gpu_event_(ev), value, mlx_stream_get_(s)));
+  } catch (std::exception& e) {
+    mlx_error(e.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlx_fast_wait_before(
+    mlx_array* res,
+    const mlx_array x,
+    const mlx_array after,
+    mlx_gpu_event ev,
+    uint64_t value,
+    const mlx_stream s) {
+  try {
+    mlx_array_set_(
+        *res,
+        mlx::core::wait_before(
+            mlx_array_get_(x), mlx_array_get_(after), gpu_event_(ev), value,
+            mlx_stream_get_(s)));
+  } catch (std::exception& e) {
+    mlx_error(e.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" const void* mlx_array_data_unchecked(const mlx_array a) {
+  return mlx_array_get_(a).data<void>();
 }

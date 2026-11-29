@@ -292,6 +292,46 @@ int mlx_fast_submit_prefetch(
 
 void mlx_fast_set_prefetch_enabled(bool enabled);
 
+// ── GPU events a CPU worker can answer (run-ahead decode) ───────────────────
+// An event is a Metal shared event with a monotonically increasing value.
+// The GPU signals it after a step (mlx_fast_signal_after); a CPU thread waits
+// for that value, does its work, and signals a higher value the GPU waits for
+// (mlx_fast_wait_before). Values only ever grow.
+typedef struct mlx_gpu_event_ {
+  void* ctx;
+} mlx_gpu_event;
+
+mlx_gpu_event mlx_gpu_event_new(void);
+void mlx_gpu_event_free(mlx_gpu_event ev);
+// Blocks the calling thread until the event reaches `value`.
+int mlx_gpu_event_cpu_wait(mlx_gpu_event ev, uint64_t value);
+// Sets the event to `value` from the CPU.
+int mlx_gpu_event_cpu_signal(mlx_gpu_event ev, uint64_t value);
+// Current value (non-blocking).
+uint64_t mlx_gpu_event_value(mlx_gpu_event ev);
+
+// res = x; the GPU signals `ev` at `value` once x (and everything before) has run.
+int mlx_fast_signal_after(
+    mlx_array* res,
+    const mlx_array x,
+    mlx_gpu_event ev,
+    uint64_t value,
+    const mlx_stream s);
+// res = x; ops consuming res wait on the GPU until `ev` reaches `value`.
+// `after` only orders the graph (pass the signal_after result).
+int mlx_fast_wait_before(
+    mlx_array* res,
+    const mlx_array x,
+    const mlx_array after,
+    mlx_gpu_event ev,
+    uint64_t value,
+    const mlx_stream s);
+
+// Raw data pointer of an array whose buffer exists (no eval). Only valid once the
+// GPU work producing it has finished, e.g. after mlx_gpu_event_cpu_wait on a
+// signal placed after it.
+const void* mlx_array_data_unchecked(const mlx_array a);
+
 /**@}*/
 
 // ── SSD Flash-Stream metrics snapshot ────────────────────────────────────────
