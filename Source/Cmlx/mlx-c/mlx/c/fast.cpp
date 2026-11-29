@@ -1348,6 +1348,12 @@ extern "C" int mlx_gpu_event_cpu_wait(mlx_gpu_event ev, uint64_t value) {
   return 0;
 }
 
+extern "C" bool mlx_gpu_event_cpu_wait_timeout(
+    mlx_gpu_event ev, uint64_t value, uint64_t timeout_ms) {
+  return gpu_event_(ev).cast<mlx::core::metal::EventImpl>().mtl_event()->waitUntilSignaledValue(
+      value, timeout_ms);
+}
+
 extern "C" int mlx_gpu_event_cpu_signal(mlx_gpu_event ev, uint64_t value) {
   try {
     gpu_event_(ev).cast<mlx::core::metal::EventImpl>().signal(value);

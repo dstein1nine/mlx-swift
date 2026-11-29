@@ -21,6 +21,11 @@ public final class GPUEvent: @unchecked Sendable {
     /// Blocks the calling thread until the event reaches `value`.
     public func wait(_ value: UInt64) { mlx_gpu_event_cpu_wait(ctx, value) }
 
+    /// Blocks until the event reaches `value` or `timeoutMS` passes. True if it reached it.
+    public func wait(_ value: UInt64, timeoutMS: UInt64) -> Bool {
+        mlx_gpu_event_cpu_wait_timeout(ctx, value, timeoutMS)
+    }
+
     /// Sets the event to `value` from the CPU.
     public func signal(_ value: UInt64) { mlx_gpu_event_cpu_signal(ctx, value) }
 

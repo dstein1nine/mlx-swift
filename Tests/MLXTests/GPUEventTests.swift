@@ -33,6 +33,15 @@ struct GPUEventTests {
         #expect(out.asArray(Float.self) == [22, 44, 66, 88])
     }
 
+    /// A wait with a timeout returns false while nothing signals, and true once it has.
+    @Test func timedWait() {
+        let event = GPUEvent()
+        #expect(event.wait(1, timeoutMS: 20) == false)
+        event.signal(1)
+        #expect(event.wait(1, timeoutMS: 20) == true)
+        #expect(event.value == 1)
+    }
+
     /// 40 dependent "layers", each needing a CPU decision from the GPU's last result:
     /// today's way (the CPU waits every layer) against run-ahead (graph built up front,
     /// a worker answers through events). Same answers; prints the time per chain.

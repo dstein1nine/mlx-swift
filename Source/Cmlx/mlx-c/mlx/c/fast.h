@@ -305,6 +305,9 @@ mlx_gpu_event mlx_gpu_event_new(void);
 void mlx_gpu_event_free(mlx_gpu_event ev);
 // Blocks the calling thread until the event reaches `value`.
 int mlx_gpu_event_cpu_wait(mlx_gpu_event ev, uint64_t value);
+// Like mlx_gpu_event_cpu_wait, but gives up after `timeout_ms`. Returns true if the
+// event reached `value`.
+bool mlx_gpu_event_cpu_wait_timeout(mlx_gpu_event ev, uint64_t value, uint64_t timeout_ms);
 // Sets the event to `value` from the CPU.
 int mlx_gpu_event_cpu_signal(mlx_gpu_event ev, uint64_t value);
 // Current value (non-blocking).
