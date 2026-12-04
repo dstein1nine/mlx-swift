@@ -814,7 +814,16 @@ open class Module {
                 // - var modules: [TransformerBlock]
                 //      - recurse into
 
-                switch values.first {
+                // Decide by the first entry that has an update: elements with nothing to
+                // replace (e.g. a dense first layer when only experts are quantized) are .none.
+                let firstUpdate = values.first {
+                    if case .none = $0 { return false }
+                    return true
+                }
+                switch firstUpdate {
+                case nil:
+                    break
+
                 case .value:
                     // update array
                     var newModules = [Module]()
@@ -855,6 +864,9 @@ open class Module {
                         switch (i, v) {
                         case (.value(.module(let m)), .dictionary(let d)):
                             try m.update(modules: NestedDictionary(values: d), verify: verify)
+
+                        case (_, .none):
+                            continue
 
                         default:
                             throw UpdateError.mismatchedContainers(

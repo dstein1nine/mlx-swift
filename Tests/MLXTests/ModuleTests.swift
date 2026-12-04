@@ -507,6 +507,36 @@ struct ModuleTests {
         }
     }
 
+    @Test func updateModulesWhenFirstArrayElementIsUnchanged() throws {
+        // quantize(model:) builds this shape when layer 0 has nothing to replace
+        class Block: Module {
+            @ModuleInfo var proj: Linear
+            override init() {
+                _proj.wrappedValue = Linear(64, 64)
+                super.init()
+            }
+        }
+        class Parent: Module {
+            let layers = [Block(), Block(), Block()]
+            @ModuleInfo var heads: [Linear] = [Linear(64, 64), Linear(64, 64)]
+        }
+
+        let m = Parent()
+        let firstProj = m.layers[0].proj
+        let firstHead = m.heads[0]
+        try m.update(
+            modules: ModuleChildren.unflattened([
+                ("layers.1.proj", QuantizedLinear(m.layers[1].proj)),
+                ("heads.1", QuantizedLinear(m.heads[1])),
+            ]), verify: .none)
+
+        #expect(m.layers[0].proj === firstProj)
+        #expect(m.layers[1].proj is QuantizedLinear)
+        #expect(!(m.layers[2].proj is QuantizedLinear))
+        #expect(m.heads[0] === firstHead)
+        #expect(m.heads[1] is QuantizedLinear)
+    }
+
     @Test func updateModuleArray() throws {
         // update an array of modules
         let m = newStructureModule()
